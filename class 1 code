@@ -1,0 +1,162 @@
+/* =============================================
+   PHẦN 1: TẠO CÁC BẢNG DIMENSION (DANH MỤC)
+   ============================================= */
+
+-- 1. Bảng Category (Danh mục sản phẩm)
+
+CREATE TABLE Dim_Category (
+    Category_ID INT PRIMARY KEY,
+    Category_Name VARCHAR(100)
+);
+
+-- 2. Bảng Subcategory (Danh mục con) - Phụ thuộc Category
+CREATE TABLE Dim_Subcategory (
+    Subcategory_ID INT PRIMARY KEY,
+    Category_ID INT,
+    Subcategory_Name VARCHAR(100),
+    FOREIGN KEY (Category_ID) REFERENCES Dim_Category(Category_ID)
+);
+
+-- 3. Bảng UnitMeasure (Đơn vị tính)
+CREATE TABLE Dim_UnitMeasure (
+    UnitMeasure_ID INT PRIMARY KEY,
+    Name VARCHAR(10),
+    Unit_Per_Carton INT,
+    Carton_Per_Pallet INT
+);
+
+-- 4. Bảng Batch (Lô hàng)
+CREATE TABLE Dim_Batch (
+    Batch_ID INT PRIMARY KEY,
+    Production_Date DATE,
+    Exp_Date DATE
+);
+
+-- 5. Bảng Products (Sản phẩm) - Phụ thuộc Subcategory & UnitMeasure
+CREATE TABLE Dim_Products (
+    Product_ID INT PRIMARY KEY,
+    Subcategory_ID INT,
+    UnitMeasure_ID INT,
+    Product_Name VARCHAR(100),
+    Description VARCHAR(255),
+    FOREIGN KEY (Subcategory_ID) REFERENCES Dim_Subcategory(Subcategory_ID),
+    FOREIGN KEY (UnitMeasure_ID) REFERENCES Dim_UnitMeasure(UnitMeasure_ID)
+);
+
+-- 6. Bảng Supplier (Nhà cung cấp)
+CREATE TABLE Dim_Supplier (
+    Supplier_ID INT PRIMARY KEY,
+    Name VARCHAR(100),
+    Contact VARCHAR(100),
+    Location VARCHAR(45)
+);
+
+-- 7. Bảng Employee (Nhân viên)
+CREATE TABLE Dim_Employee (
+    Employee_ID INT PRIMARY KEY,
+    Full_Name VARCHAR(100),
+    Gender TINYINT, -- 0: Female, 1: Male
+    Address VARCHAR(100),
+    Date_of_birth DATE,
+    Started_date DATE,
+    Position VARCHAR(45),
+    Department_ID INT,
+    Contact VARCHAR(45)
+);
+
+
+-- 8. Bảng Store (Cửa hàng)
+CREATE TABLE Dim_Store (
+    Store_ID INT PRIMARY KEY,
+    Location VARCHAR(45),
+    Full_Address VARCHAR(100)
+);
+
+-- 9. Bảng Customer (Khách hàng)
+CREATE TABLE Dim_Customer (
+    Customer_ID INT PRIMARY KEY,
+    Full_Name VARCHAR(100),
+    Gender TINYINT,
+    Date_of_birth DATE,
+    Started_date DATE,
+    Contact VARCHAR(45)
+);
+
+/* =============================================
+   PHẦN 2: TẠO CÁC BẢNG FACT CHO INBOUND (NHẬP KHO)
+   Bao gồm: Purchase Order (PO) và Inventory
+   ============================================= */
+
+-- 10. Bảng Fact_PO (Đơn đặt hàng mua)
+CREATE TABLE Fact_PO (
+    PO_ID INT PRIMARY KEY,
+    Employee_ID INT,
+    Supplier_ID INT,
+    Batch_ID INT,
+    Product_ID INT,
+    Ordered_Date DATE,
+    Received_Date DATE,
+    Status VARCHAR(20), -- Ví dụ: New, Sent, Received, Cancelled
+    Ordered_Quantity INT,
+    Received_Quantity INT, -- Dùng để đối chiếu khi Inspect
+    IB_Unit_Price DECIMAL(10, 4),
+    
+    FOREIGN KEY (Employee_ID) REFERENCES Dim_Employee(Employee_ID),
+    FOREIGN KEY (Supplier_ID) REFERENCES Dim_Supplier(Supplier_ID),
+    FOREIGN KEY (Batch_ID) REFERENCES Dim_Batch(Batch_ID),
+    FOREIGN KEY (Product_ID) REFERENCES Dim_Products(Product_ID)
+);
+
+-- 11. Bảng Fact_Inventory (Tồn kho)
+CREATE TABLE Fact_Inventory (
+    Inventory_ID INT PRIMARY KEY,
+    Employee_ID INT, 
+    Supplier_ID INT,
+    Batch_ID INT,    
+    Product_ID INT,
+    Subcategory_ID INT,
+    Quantity INT,
+    Updated_Date DATE,
+    Status VARCHAR(20), -- Ví dụ: Available, Damaged, Hold
+    
+    FOREIGN KEY (Employee_ID) REFERENCES Dim_Employee(Employee_ID),
+    FOREIGN KEY (Supplier_ID) REFERENCES Dim_Supplier(Supplier_ID),
+    FOREIGN KEY (Batch_ID) REFERENCES Dim_Batch(Batch_ID),
+    FOREIGN KEY (Product_ID) REFERENCES Dim_Products(Product_ID)
+);
+
+
+/* =============================================
+   PHẦN 3: TẠO CÁC BẢNG FACT CHO OUTBOUND (XUẤT KHO)
+   Bao gồm: Sales Order (SO) Header và SO Details
+   ============================================= */
+
+-- 12. Bảng Fact_SO (Hóa đơn bán hàng - Thông tin chung)
+CREATE TABLE Fact_SO (
+    Sales_orders_ID INT PRIMARY KEY,
+    Store_ID INT,
+    Customer_ID INT,
+    Employee_ID INT, -- Nhân viên thu ngân/xử lý
+    Sales_orders_date DATE,
+    Total_amount_USD DECIMAL(10, 4),
+    
+    FOREIGN KEY (Store_ID) REFERENCES Dim_Store(Store_ID),
+    FOREIGN KEY (Customer_ID) REFERENCES Dim_Customer(Customer_ID),
+    FOREIGN KEY (Employee_ID) REFERENCES Dim_Employee(Employee_ID)
+);
+
+-- 13. Bảng SubFact_SO_details (Chi tiết hóa đơn bán hàng)
+CREATE TABLE SubFact_SO_details (
+    Sales_orders_details_ID INT PRIMARY KEY,
+    Sales_orders_ID INT,
+    Product_ID INT,
+    Supplier_ID INT, 
+    Batch_ID INT,    
+    Order_quantity INT,
+    Unit_Price DECIMAL(10, 4),
+    
+    FOREIGN KEY (Sales_orders_ID) REFERENCES Fact_SO(Sales_orders_ID),
+    FOREIGN KEY (Product_ID) REFERENCES Dim_Products(Product_ID),
+    FOREIGN KEY (Supplier_ID) REFERENCES Dim_Supplier(Supplier_ID),
+    FOREIGN KEY (Batch_ID) REFERENCES Dim_Batch(Batch_ID)
+);
